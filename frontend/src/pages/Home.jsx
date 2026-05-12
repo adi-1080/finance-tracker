@@ -9,27 +9,76 @@ import TransactionForm from "../components/TransactionForm";
 
 import TransactionList from "../components/TransactionList";
 
+import FilterSort from "../components/FilterSort";
+
+import Pagination from "../components/Pagination";
+
 import api from "../utils/api";
 
 const Home = () => {
     const [transactions, setTransactions] =
         useState([]);
 
+    const [pagination, setPagination] =
+        useState({
+            currentPage: 1,
+            totalPages: 1,
+            total: 0,
+        });
+
+    const [filters, setFilters] =
+        useState({
+            type: "",
+            sortBy: "date",
+            order: "desc",
+        });
+
+    const [editingTransaction, setEditingTransaction] =
+        useState(null);
+
+    const [limit] = useState(5);
+
     const fetchTransactions =
-        async () => {
-            const { data } =
-                await api.get(
-                    "/transactions"
+        async (page = 1) => {
+            try {
+                const params =
+                    new URLSearchParams({
+                        page,
+                        limit,
+                        ...(filters.type && {
+                            type: filters.type,
+                        }),
+                        sortBy: filters.sortBy,
+                        order: filters.order,
+                    });
+
+                const { data } =
+                    await api.get(
+                        `/transactions?${params}`
+                    );
+
+                setTransactions(
+                    data.transactions
                 );
 
-            setTransactions(
-                data.transactions
-            );
+                setPagination({
+                    currentPage:
+                        data.currentPage,
+                    totalPages:
+                        data.totalPages,
+                    total: data.total,
+                });
+            } catch (error) {
+                console.error(
+                    "Failed to fetch transactions:",
+                    error
+                );
+            }
         };
 
     useEffect(() => {
-        fetchTransactions();
-    }, []);
+        fetchTransactions(1);
+    }, [filters]);
 
     const totalIncome =
         transactions
@@ -56,6 +105,45 @@ const Home = () => {
                     acc + curr.amount,
                 0
             );
+
+    const handleFilterChange =
+        (newFilters) => {
+            setFilters(newFilters);
+        };
+
+    const handlePageChange = (page) => {
+        fetchTransactions(page);
+    };
+
+    const handleDelete = (id) => {
+        setTransactions(
+            transactions.filter(
+                (t) => t._id !== id
+            )
+        );
+
+        fetchTransactions(
+            pagination.currentPage
+        );
+    };
+
+    const handleEdit = (transaction) => {
+        setEditingTransaction(
+            transaction
+        );
+
+        window.scrollTo({
+            top: 0,
+            behavior: "smooth",
+        });
+    };
+
+    const handleEditComplete = () => {
+        setEditingTransaction(null);
+        fetchTransactions(
+            pagination.currentPage
+        );
+    };
 
     return (
         <Layout>
@@ -97,13 +185,41 @@ const Home = () => {
                 fetchTransactions={
                     fetchTransactions
                 }
+                editingTransaction={
+                    editingTransaction
+                }
+                onEditComplete={
+                    handleEditComplete
+                }
+            />
+
+            <FilterSort
+                onFilter={
+                    handleFilterChange
+                }
             />
 
             <TransactionList
                 transactions={
                     transactions
                 }
+                onDelete={handleDelete}
+                onEdit={handleEdit}
             />
+
+            {pagination.totalPages > 1 && (
+                <Pagination
+                    currentPage={
+                        pagination.currentPage
+                    }
+                    totalPages={
+                        pagination.totalPages
+                    }
+                    onPageChange={
+                        handlePageChange
+                    }
+                />
+            )}
         </Layout>
     );
 };
